@@ -53,28 +53,18 @@ int do_trace(struct proc * caller, message * m_ptr)
   int i;
 
 #define COPYTOPROC(addr, myaddr, length) {		\
-	struct vir_addr fromaddr, toaddr;		\
 	int r;	\
-	fromaddr.proc_nr_e = KERNEL;			\
-	toaddr.proc_nr_e = tr_proc_nr_e;		\
-	fromaddr.offset = (myaddr);			\
-	toaddr.offset = (addr);				\
-	if((r=virtual_copy_vmcheck(caller, &fromaddr,	\
-			&toaddr, length)) != OK) {	\
+	if((r=virtual_copy_vmcheck(caller, KERNEL, (myaddr),	\
+			tr_proc_nr_e, (addr), length)) != OK) {	\
 		printf("Can't copy in sys_trace: %d\n", r);\
 		return r;\
 	}  \
 }
 
 #define COPYFROMPROC(addr, myaddr, length) {	\
-	struct vir_addr fromaddr, toaddr;		\
 	int r;	\
-	fromaddr.proc_nr_e = tr_proc_nr_e;		\
-	toaddr.proc_nr_e = KERNEL;			\
-	fromaddr.offset = (addr);			\
-	toaddr.offset = (myaddr);			\
-	if((r=virtual_copy_vmcheck(caller, &fromaddr,	\
-			&toaddr, length)) != OK) {	\
+	if((r=virtual_copy_vmcheck(caller, tr_proc_nr_e, (addr),	\
+			KERNEL, (myaddr), length)) != OK) {	\
 		printf("Can't copy in sys_trace: %d\n", r);\
 		return r;\
 	}  \

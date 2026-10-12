@@ -69,7 +69,6 @@ SRCS+=  \
 	sys_copy_phys.c \
 	sys_memset.c \
 	sys_padconf.c \
-	sys_physcopy.c \
 	sys_privctl.c \
 	sys_runctl.c \
 	sys_safecopy.c \

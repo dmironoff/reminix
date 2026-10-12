@@ -221,7 +221,9 @@
 
 #  define SYS_UMAP       (KERNEL_CALL + 14)	/* sys_umap() */
 #  define SYS_VIRCOPY    (KERNEL_CALL + 15)	/* sys_vircopy() */
-#  define SYS_PHYSCOPY   (KERNEL_CALL + 16) 	/* sys_physcopy() */
+#  define SYS_PHYSCOPY   (KERNEL_CALL + 16) 	/* old physical path, no handler
+						 * since A1.2b (kernel/system.c)
+						 */
 #  define SYS_UMAP_REMOTE (KERNEL_CALL + 17)	/* sys_umap_remote() */
 #  define SYS_VUMAP      (KERNEL_CALL + 18)	/* sys_vumap() */
 

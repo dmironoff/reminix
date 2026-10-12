@@ -960,7 +960,6 @@ struct
 	{ "KILL",		SYS_KILL },
 	{ "UMAP",		SYS_UMAP },
 	{ "VIRCOPY",		SYS_VIRCOPY },
-	{ "PHYSCOPY",		SYS_PHYSCOPY },
 	{ "UMAP_REMOTE",	SYS_UMAP_REMOTE },
 	{ "VUMAP",		SYS_VUMAP },
 	{ "IRQCTL",		SYS_IRQCTL },

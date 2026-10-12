@@ -66,7 +66,6 @@ ABI64_TYPE("bnd", struct k_randomness);
 ABI64_TYPE("bnd", struct boot_image);
 ABI64_TYPE("bnd", struct memory);
 ABI64_TYPE("bnd", struct sigmsg);
-ABI64_TYPE("bnd", struct vir_addr);
 ABI64_TYPE("bnd", struct vumap_vir);
 ABI64_TYPE("bnd", struct vumap_phys);
 ABI64_TYPE("bnd", cp_grant_t);

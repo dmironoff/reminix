@@ -125,7 +125,7 @@ utility.o arch_reset.o io_inb.o io_outb.o` + куски libc/libminc/libsys)
 | Файл | Функции | Назначение |
 |---|---|---|
 | `memory.c` | `memory_init`, `createpde`, `mem_clear_mapcache`, `lin_lin_copy` | копирование между адресными пространствами через **окна 4 МБ** — свободные PDE ядра (`freepdes[]`, `MAXFREEPDES=2`), выданные VM |
-| | `virtual_copy_f`, `data_copy`, `data_copy_vmcheck`, `vm_memset`, `check_resumed_caller` | реализация `SYS_VIRCOPY`/`SAFECOPY`/`MEMSET`; при отсутствии страницы — приостановка вызывающего и запрос к VM |
+| | `copy_f` (static; процесс `NULL` — физический адрес), `virtual_copy_f`, `data_copy`, `data_copy_vmcheck`, `copy_phys_vir`, `copy_vir_phys`, `copy_phys_phys`, `memset_f`, `vm_memset`, `memset_phys`, `check_resumed_caller` | реализация `SYS_VIRCOPY`, `SYS_COPY_PHYS_*`, `SYS_MEMSET(_PHYS)`/`SAFECOPY`/`MEMSET`; при отсутствии страницы — приостановка вызывающего и запрос к VM |
 | | `umap_virtual`, `vm_lookup`, `vm_lookup_range`, `vm_check_range` | **ядро само обходит аппаратные таблицы страниц процесса** (PDE/PTE, в т.ч. 4-МБ) |
 | | `arch_phys_map`, `arch_phys_map_reply` | список физических областей, которые VM должен отобразить в АП ядра: VGA-буфер, usermapped-страницы (`VMMF_USER`, `VMMF_GLO`), LAPIC, IOAPIC, OXPCIe |
 | | `arch_enable_paging`, `arch_proc_init`, `release_address_space`, `platform_tbl_ptr`, `platform_tbl_checksum_ok` | включение адресного пространства VM, начальный контекст процесса, поиск таблиц BIOS/ACPI |

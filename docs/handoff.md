@@ -9,23 +9,22 @@
 
 ## Дата и контекст
 
-2026-10-09 (вторая сессия). Закоммичены и запушены А1.1 (`8c457d929`,
-`scan64.py` — `6e8238c81`, документы — `53c4afc51`) и А1.2а (три коммита:
-ядро, новые kernel calls, VM; документы — в третьем). Проверка А1.2а полная,
-всё PASS (`work-plan.md` §5).
+2026-10-12. А1.2б внесён, проверен полностью (всё PASS, `work-plan.md` §5),
+закоммичен и запушен одним коммитом («A1.2b: …»). Ранее — А1.1
+(`8c457d929`, `6e8238c81`, `53c4afc51`) и А1.2а (`ea5ff81fb`, `cc7f83425`,
+`f0114b458`).
 
 ## Сделано в сессии
 
-- **А1.1** — форматы адресов → `PRI*` (`work-plan.md` §5); `PRIuPHYS`;
-  `scan64.py` с атрибутом `__format__` у `printf` (`types-audit.md` §2.1).
-- **А1.2а** (решения владельца: три номера, `SYS_PHYSCOPY` не трогать, права
-  tty/memory снять сразу): `copy_phys_vir`/`copy_vir_phys`/`copy_phys_phys`/
-  `memset_phys` в ядре; `SYS_COPY_PHYS_VIR` (58), `SYS_COPY_VIR_PHYS` (59),
-  `SYS_COPY_PHYS_PHYS` (60), `SYS_MEMSET_PHYS` (61), сообщения по §14а
-  (`messages.md`); libsys `sys_copy_phys_*`, `sys_memset_phys`; VM переведён;
-  `PHYSCOPY` снят у tty и memory. Путь «`NONE` = физический» в `do_copy`,
-  `do_memset`, `virtual_copy_f` пока остаётся — никем не используется.
-- Снимки дизассемблера: `obj/disasm/A1.1b` (эталон после А1.1), `A1.2a`.
+- **А1.2б** (решение владельца: обработчик `SYS_PHYSCOPY` удалить, номер
+  оставить с комментарием «старый путь» — `com.h`, `kernel/system.c`):
+  путь «`NONE` = физический» удалён из ядра (i386, earm), `struct vir_addr`,
+  `vir_cp_req`/`phys_cp_req`, `USE_PHYSCOPY`, `sys_physcopy`/`sys_abscopy`,
+  имя права `PHYSCOPY` в `minix-service`. Физическая адресация — только
+  внутри `arch/*/memory.c` (`copy_f`/`memset_f`).
+- Снимок дизассемблера: `obj/disasm/A1.2b`.
+- `mypdbr`/`myttbr` (VM, `u32_t`) — физический адрес корня таблиц; тип — в
+  А1.3 (`SVMCTL_PTROOT`).
 
 ## Перенесено в А1.5 (длины и смещения в `vir_bytes`/`phys_bytes`)
 
@@ -38,18 +37,6 @@ a16 `obj/abi64-scan-A1.1/new-a16.txt` (20 мест): `ahci.c` 1036/1155/1192,
 `vm/region.c` 157/222 (`SANITYCHECKS`, `pr->offset`), `vm/mmap.c:113` (`#if 0`).
 Тип ≠ смысл (в А1.5): `vm_memset` `pfa`/`ptr` — `phys_bytes`, но адреса в окне
 ядра (печать по типу, `PRIxPHYS`).
-
-## А1.2б — что осталось удалить
-
-`struct vir_addr` (`type.h`, ядро: `virtual_copy_f`, `data_copy*`,
-`do_trace.c`, `do_safecopy.c`, `do_readbios` уже без него), `vir_cp_req`/
-`phys_cp_req`, ветка `NONE` в `do_copy.c`/`virtual_copy_f` (i386 и earm),
-`SYS_MEMSET` с `NONE` (`vm_memset` → только процесс; физический — внутри
-`memset_phys`), `sys_physcopy`/`sys_abscopy` в libsys и `syslib.h`.
-`SYS_PHYSCOPY` по решению владельца не трогать (номер и обработчик — решить в
-А1.2б: оставить как синоним `SYS_VIRCOPY` без физического пути или убрать
-обработчик). `mypdbr`/`myttbr` (VM, `u32_t`) — физический адрес корня таблиц;
-тип — в А1.3 (`SVMCTL_PTROOT`).
 
 ## Открыто
 
@@ -180,7 +167,7 @@ a16 `obj/abi64-scan-A1.1/new-a16.txt` (20 мест): `ahci.c` 1036/1155/1192,
 
 ## Следующие шаги
 
-1. А1.2б (выше), проверка полная.
-2. А1.3 — физические адреса в интерфейсах (`work-plan.md` §5).
-3. Отдельный шаг (после А1.7): атрибут `__format__` у `printf` в `sysutil.h`
+1. А1.3 — физические адреса в интерфейсах (`work-plan.md` §5), проверка
+   полная; эталон дизассемблера — `obj/disasm/A1.2b`.
+2. Отдельный шаг (после А1.7): атрибут `__format__` у `printf` в `sysutil.h`
    и 25 старых несовпадений формата (`types-audit.md` §2.1).

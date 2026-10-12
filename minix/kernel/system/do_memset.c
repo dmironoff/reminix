@@ -3,8 +3,10 @@
  *
  * The parameters for this kernel call are:
  *    m_lsys_krn_sys_memset.base	(virtual address)
- *    m_lsys_krn_sys_memset.count	(returns physical address)
+ *    m_lsys_krn_sys_memset.count	(number of bytes)
  *    m_lsys_krn_sys_memset.pattern	(pattern byte to be written)
+ *    m_lsys_krn_sys_memset.process	(process; NONE, the old physical
+ *					 path, gives ESRCH since A1.2b)
  *
  *    m_lsys_krn_sys_memset_phys.base	(physical address)
  *    m_lsys_krn_sys_memset_phys.count	(number of bytes)

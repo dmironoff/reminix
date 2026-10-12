@@ -435,24 +435,19 @@ int vm_check_range(struct proc *caller, struct proc *target,
 }
 
 /*===========================================================================*
- *                                 vmmemset                                  *
+ *				memset_f                                     *
  *===========================================================================*/
-int vm_memset(struct proc* caller, endpoint_t who, phys_bytes ph, int c,
-	phys_bytes count)
+static int memset_f(struct proc* caller, struct proc *whoptr, phys_bytes ph,
+	int c, phys_bytes count)
 {
+/* Fill memory with a byte pattern: in the address space of whoptr, or
+ * physical memory if whoptr is NULL (only inside the architecture layer).
+ */
 	u32_t pattern;
-	struct proc *whoptr = NULL;
 	phys_bytes cur_ph = ph;
 	phys_bytes left = count;
 	phys_bytes ptr, chunk, pfa = 0;
 	int new_ttbr, r = OK;
-
-	if ((r = check_resumed_caller(caller)) != OK)
-		return r;
-
-	/* NONE for physical, otherwise virtual */
-	if (who != NONE && !(whoptr = endpoint_lookup(who)))
-		return ESRCH;
 
 	c &= 0xFF;
 	pattern = c | (c << 8) | (c << 16) | (c << 24);
@@ -501,53 +496,52 @@ int vm_memset(struct proc* caller, endpoint_t who, phys_bytes ph, int c,
 }
 
 /*===========================================================================*
- *				virtual_copy_f				     *
+ *				vm_memset                                    *
  *===========================================================================*/
-int virtual_copy_f(
+int vm_memset(struct proc* caller, endpoint_t who, phys_bytes ph, int c,
+	phys_bytes count)
+{
+/* Fill memory in the address space of who with a byte pattern. */
+	struct proc *whoptr;
+	int r;
+
+	if ((r = check_resumed_caller(caller)) != OK)
+		return r;
+
+	if (!(whoptr = endpoint_lookup(who)))
+		return ESRCH;
+
+	return memset_f(caller, whoptr, ph, c, count);
+}
+
+/*===========================================================================*
+ *				copy_f                                       *
+ *===========================================================================*/
+static int copy_f(
   struct proc * caller,
-  struct vir_addr *src_addr,		/* source virtual address */
-  struct vir_addr *dst_addr,		/* destination virtual address */
-  vir_bytes bytes,			/* # of bytes to copy  */
-  int vmcheck				/* if nonzero, can return VMSUSPEND */
+  struct proc *src_proc,	/* NULL: src is a physical address */
+  vir_bytes src,
+  struct proc *dst_proc,	/* NULL: dst is a physical address */
+  vir_bytes dst,
+  vir_bytes bytes,		/* # of bytes to copy  */
+  int vmcheck			/* if nonzero, can return VMSUSPEND */
 )
 {
-/* Copy bytes from virtual address src_addr to virtual address dst_addr. */
-  struct vir_addr *vir_addr[2];	/* virtual source and destination address */
-  int i, r;
-  struct proc *procs[2];
+/* Copy bytes between address spaces of processes and physical memory. A
+ * physical address is only possible here, inside the architecture layer;
+ * the rest of the kernel uses copy_phys_*() (docs/types-audit.md 9a).
+ */
+  int r;
 
   assert((vmcheck && caller) || (!vmcheck && !caller));
 
   /* Check copy count. */
   if (bytes <= 0) return(EDOM);
 
-  /* Do some more checks and map virtual addresses to physical addresses. */
-  vir_addr[_SRC_] = src_addr;
-  vir_addr[_DST_] = dst_addr;
-
-  for (i=_SRC_; i<=_DST_; i++) {
-  	endpoint_t proc_e = vir_addr[i]->proc_nr_e;
-	int proc_nr;
-	struct proc *p;
-
-	if(proc_e == NONE) {
-		p = NULL;
-	} else {
-		if(!isokendpt(proc_e, &proc_nr)) {
-			printf("virtual_copy: no reasonable endpoint\n");
-			return ESRCH;
-		}
-		p = proc_addr(proc_nr);
-	}
-
-	procs[i] = p;
-  }
-
   if ((r = check_resumed_caller(caller)) != OK)
 	return r;
 
-  if((r=lin_lin_copy(procs[_SRC_], vir_addr[_SRC_]->offset,
-  	procs[_DST_], vir_addr[_DST_]->offset, bytes)) != OK) {
+  if((r=lin_lin_copy(src_proc, src, dst_proc, dst, bytes)) != OK) {
 	int writeflag;
   	struct proc *target = NULL;
   	phys_bytes lin;
@@ -558,12 +552,12 @@ int virtual_copy_f(
   	}
 
   	if(r == EFAULT_SRC) {
-  		lin = vir_addr[_SRC_]->offset;
-  		target = procs[_SRC_];
+  		lin = src;
+  		target = src_proc;
 		writeflag = 0;
   	} else if(r == EFAULT_DST) {
-  		lin = vir_addr[_DST_]->offset;
-  		target = procs[_DST_];
+  		lin = dst;
+  		target = dst_proc;
 		writeflag = 1;
   	} else {
   		panic("r strange: %d",  r);
@@ -580,46 +574,75 @@ int virtual_copy_f(
 }
 
 /*===========================================================================*
- *				data_copy				     *
+ *				copy_proc                                    *
+ *===========================================================================*/
+static int copy_proc(endpoint_t e, struct proc **pp)
+{
+/* The process of one side of a copy; NONE is not a process. */
+  int proc_nr;
+
+  if(!isokendpt(e, &proc_nr)) {
+	printf("virtual_copy: no reasonable endpoint\n");
+	return ESRCH;
+  }
+  *pp = proc_addr(proc_nr);
+  return OK;
+}
+
+/*===========================================================================*
+ *				virtual_copy_f                               *
+ *===========================================================================*/
+int virtual_copy_f(
+  struct proc * caller,
+  endpoint_t src_e,		/* source process */
+  vir_bytes src,		/* source virtual address */
+  endpoint_t dst_e,		/* destination process */
+  vir_bytes dst,		/* destination virtual address */
+  vir_bytes bytes,		/* # of bytes to copy  */
+  int vmcheck			/* if nonzero, can return VMSUSPEND */
+)
+{
+/* Copy bytes from a virtual address in src_e to one in dst_e. */
+  struct proc *src_proc, *dst_proc;
+  int r;
+
+  if ((r = copy_proc(src_e, &src_proc)) != OK ||
+	(r = copy_proc(dst_e, &dst_proc)) != OK)
+	return r;
+
+  return copy_f(caller, src_proc, src, dst_proc, dst, bytes, vmcheck);
+}
+
+/*===========================================================================*
+ *				data_copy                                    *
  *===========================================================================*/
 int data_copy(const endpoint_t from_proc, const vir_bytes from_addr,
 	const endpoint_t to_proc, const vir_bytes to_addr,
 	size_t bytes)
 {
-  struct vir_addr src, dst;
+  assert(from_proc != NONE);
+  assert(to_proc != NONE);
 
-  src.offset = from_addr;
-  dst.offset = to_addr;
-  src.proc_nr_e = from_proc;
-  dst.proc_nr_e = to_proc;
-  assert(src.proc_nr_e != NONE);
-  assert(dst.proc_nr_e != NONE);
-
-  return virtual_copy(&src, &dst, bytes);
+  return virtual_copy(from_proc, from_addr, to_proc, to_addr, bytes);
 }
 
 /*===========================================================================*
- *				data_copy_vmcheck			     *
+ *				data_copy_vmcheck                            *
  *===========================================================================*/
 int data_copy_vmcheck(struct proc * caller,
 	const endpoint_t from_proc, const vir_bytes from_addr,
 	const endpoint_t to_proc, const vir_bytes to_addr,
 	size_t bytes)
 {
-  struct vir_addr src, dst;
+  assert(from_proc != NONE);
+  assert(to_proc != NONE);
 
-  src.offset = from_addr;
-  dst.offset = to_addr;
-  src.proc_nr_e = from_proc;
-  dst.proc_nr_e = to_proc;
-  assert(src.proc_nr_e != NONE);
-  assert(dst.proc_nr_e != NONE);
-
-  return virtual_copy_vmcheck(caller, &src, &dst, bytes);
+  return virtual_copy_vmcheck(caller, from_proc, from_addr, to_proc, to_addr,
+	bytes);
 }
 
 /*===========================================================================*
- *				copy_phys_vir				     *
+ *				copy_phys_vir                                *
  *===========================================================================*/
 int copy_phys_vir(struct proc *caller, phys_addr_t src, endpoint_t dst_e,
 	vir_addr_t dst, size_t bytes)
@@ -627,59 +650,53 @@ int copy_phys_vir(struct proc *caller, phys_addr_t src, endpoint_t dst_e,
 /* Copy from physical memory into the address space of dst_e. With a caller,
  * a page fault suspends it until VM has handled the fault (VMSUSPEND).
  */
-  struct vir_addr s, d;
+  struct proc *dst_proc;
+  int r;
 
-  s.offset = src;
-  s.proc_nr_e = NONE;
-  d.offset = dst;
-  d.proc_nr_e = dst_e;
-  assert(dst_e != NONE);
+  if ((r = copy_proc(dst_e, &dst_proc)) != OK)
+	return r;
 
-  return virtual_copy_f(caller, &s, &d, bytes, caller != NULL);
+  return copy_f(caller, NULL, src, dst_proc, dst, bytes, caller != NULL);
 }
 
 /*===========================================================================*
- *				copy_vir_phys				     *
+ *				copy_vir_phys                                *
  *===========================================================================*/
 int copy_vir_phys(struct proc *caller, endpoint_t src_e, vir_addr_t src,
 	phys_addr_t dst, size_t bytes)
 {
 /* Copy from the address space of src_e into physical memory. */
-  struct vir_addr s, d;
+  struct proc *src_proc;
+  int r;
 
-  s.offset = src;
-  s.proc_nr_e = src_e;
-  d.offset = dst;
-  d.proc_nr_e = NONE;
-  assert(src_e != NONE);
+  if ((r = copy_proc(src_e, &src_proc)) != OK)
+	return r;
 
-  return virtual_copy_f(caller, &s, &d, bytes, caller != NULL);
+  return copy_f(caller, src_proc, src, NULL, dst, bytes, caller != NULL);
 }
 
 /*===========================================================================*
- *				copy_phys_phys				     *
+ *				copy_phys_phys                               *
  *===========================================================================*/
 int copy_phys_phys(phys_addr_t src, phys_addr_t dst, size_t bytes)
 {
 /* Copy from physical memory to physical memory. */
-  struct vir_addr s, d;
-
-  s.offset = src;
-  s.proc_nr_e = NONE;
-  d.offset = dst;
-  d.proc_nr_e = NONE;
-
-  return virtual_copy(&s, &d, bytes);
+  return copy_f(NULL, NULL, src, NULL, dst, bytes, 0);
 }
 
 /*===========================================================================*
- *				memset_phys				     *
+ *				memset_phys                                  *
  *===========================================================================*/
 int memset_phys(struct proc *caller, phys_addr_t dst, int pattern,
 	size_t bytes)
 {
 /* Fill physical memory with a byte pattern. */
-  return vm_memset(caller, NONE, dst, pattern, bytes);
+  int r;
+
+  if ((r = check_resumed_caller(caller)) != OK)
+	return r;
+
+  return memset_f(caller, NULL, dst, pattern, bytes);
 }
 
 void memory_init(void)

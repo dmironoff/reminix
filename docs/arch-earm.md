@@ -120,7 +120,7 @@ Usermapped-страница есть (секции `.usermapped*`), но таб�
 | Файл | Функции | Назначение |
 |---|---|---|
 | `memory.c` | `memory_init`, `createpde`, `mem_clear_mapcache`, `lin_lin_copy` | копирование между АП через **окна по 1 МБ** (секции L1 в свободных записях `freepdes[]`, `MAXFREEPDES=2`) |
-| | `virtual_copy_f`, `data_copy`, `data_copy_vmcheck`, `vm_memset`, `umap_virtual`, `vm_lookup`, `vm_lookup_range`, `vm_check_range`, `check_resumed_caller` | как на i386: ядро само обходит таблицы L1/L2 |
+| | `copy_f`, `virtual_copy_f`, `data_copy`, `data_copy_vmcheck`, `copy_phys_*`, `memset_f`, `vm_memset`, `memset_phys`, `umap_virtual`, `vm_lookup`, `vm_lookup_range`, `vm_check_range`, `check_resumed_caller` | как на i386: ядро само обходит таблицы L1/L2 |
 | | `arch_phys_map`, `arch_phys_map_reply`, `arch_enable_paging`, `arch_proc_init`, `release_address_space` | области для отображения VM-ом в АП ядра |
 | | `kern_req_phys_map`, `kern_phys_map_ptr`, `kern_phys_map_mapped_ptr` | **механизм BSP**: драйвер ядра (INTC, таймер, UART, RTC) регистрирует MMIO-область; до включения VM используется identity, после — VM отображает, адрес обновляется через callback |
 | `arch_do_vmctl.c` | `arch_do_vmctl`, `set_ttbr` | `VMCTL_GET_PDBR`, `VMCTL_SETADDRSPACE` (TTBR0), `VMCTL_FLUSHTLB` (`reload_ttbr0`); **выборочной инвалидации нет** |

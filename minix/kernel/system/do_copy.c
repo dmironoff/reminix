@@ -1,31 +1,34 @@
 /* The kernel call implemented in this file:
- *   m_type:	SYS_VIRCOPY, SYS_PHYSCOPY
+ *   m_type:	SYS_VIRCOPY
  *
  * The parameters for this kernel call are:
- *   m_lsys_krn_sys_copy.src_addr		source offset within segment
+ *   m_lsys_krn_sys_copy.src_addr		source virtual address
  *   m_lsys_krn_sys_copy.src_endpt		source process number
- *   m_lsys_krn_sys_copy.dst_addr		destination offset within segment
+ *   m_lsys_krn_sys_copy.dst_addr		destination virtual address
  *   m_lsys_krn_sys_copy.dst_endpt		destination process number
  *   m_lsys_krn_sys_copy.nr_bytes		number of bytes to copy
  *   m_lsys_krn_sys_copy.flags
+ *
+ * Physical memory is not reachable here (NONE is not a process); it has its
+ * own kernel calls, do_copy_phys.c.  SYS_PHYSCOPY has no handler any more.
  */
 
 #include "kernel/system.h"
 #include "kernel/vm.h"
 #include <assert.h>
 
-#if (USE_VIRCOPY || USE_PHYSCOPY)
+#if USE_VIRCOPY
 
 /*===========================================================================*
  *				do_copy					     *
  *===========================================================================*/
 int do_copy(struct proc * caller, message * m_ptr)
 {
-/* Handle sys_vircopy() and sys_physcopy().  Copy data using virtual or
- * physical addressing. Although a single handler function is used, there 
- * are two different kernel calls so that permissions can be checked. 
+/* Handle sys_vircopy(): copy data between the address spaces of two
+ * processes (or the kernel).
  */
-  struct vir_addr vir_addr[2];	/* virtual source and destination address */
+  endpoint_t endpt[2];		/* source and destination process */
+  vir_bytes addr[2];		/* source and destination address */
   phys_bytes bytes;		/* number of bytes to copy */
   int i;
 
@@ -48,26 +51,24 @@ int do_copy(struct proc * caller, message * m_ptr)
 #endif
 
   /* Dismember the command message. */
-  vir_addr[_SRC_].proc_nr_e = m_ptr->m_lsys_krn_sys_copy.src_endpt;
-  vir_addr[_DST_].proc_nr_e = m_ptr->m_lsys_krn_sys_copy.dst_endpt;
+  endpt[_SRC_] = m_ptr->m_lsys_krn_sys_copy.src_endpt;
+  endpt[_DST_] = m_ptr->m_lsys_krn_sys_copy.dst_endpt;
 
-  vir_addr[_SRC_].offset = m_ptr->m_lsys_krn_sys_copy.src_addr;
-  vir_addr[_DST_].offset = m_ptr->m_lsys_krn_sys_copy.dst_addr;
+  addr[_SRC_] = m_ptr->m_lsys_krn_sys_copy.src_addr;
+  addr[_DST_] = m_ptr->m_lsys_krn_sys_copy.dst_addr;
   bytes = m_ptr->m_lsys_krn_sys_copy.nr_bytes;
 
-  /* Now do some checks for both the source and destination virtual address.
+  /* Now do some checks for both the source and destination process.
    * This is done once for _SRC_, then once for _DST_. 
    */
   for (i=_SRC_; i<=_DST_; i++) {
 	int p;
       /* Check if process number was given implicitly with SELF and is valid. */
-      if (vir_addr[i].proc_nr_e == SELF)
-	vir_addr[i].proc_nr_e = caller->p_endpoint;
-      if (vir_addr[i].proc_nr_e != NONE) {
-	if(! isokendpt(vir_addr[i].proc_nr_e, &p)) {
-	  printf("do_copy: %d: %d not ok endpoint\n", i, vir_addr[i].proc_nr_e);
-          return(EINVAL); 
-        }
+      if (endpt[i] == SELF)
+	endpt[i] = caller->p_endpoint;
+      if(! isokendpt(endpt[i], &p)) {
+	printf("do_copy: %d: %d not ok endpoint\n", i, endpt[i]);
+	return(EINVAL); 
       }
   }
 
@@ -80,12 +81,13 @@ int do_copy(struct proc * caller, message * m_ptr)
   if(m_ptr->m_lsys_krn_sys_copy.flags & CP_FLAG_TRY) {
 	int r;
 	assert(caller->p_endpoint == VFS_PROC_NR);
-	r = virtual_copy(&vir_addr[_SRC_], &vir_addr[_DST_], bytes);
+	r = virtual_copy(endpt[_SRC_], addr[_SRC_], endpt[_DST_], addr[_DST_],
+		bytes);
 	if(r == EFAULT_SRC || r == EFAULT_DST) return r = EFAULT;
 	return r;
   } else {
-	return( virtual_copy_vmcheck(caller, &vir_addr[_SRC_],
-			  	&vir_addr[_DST_], bytes) );
+	return( virtual_copy_vmcheck(caller, endpt[_SRC_], addr[_SRC_],
+		endpt[_DST_], addr[_DST_], bytes) );
   }
 }
-#endif /* (USE_VIRCOPY || USE_PHYSCOPY) */
+#endif /* USE_VIRCOPY */

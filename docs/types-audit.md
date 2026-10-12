@@ -424,9 +424,16 @@ libfsdriver, memory/fbd/vnd/mmcblk), `kinfo.vm_allocated_bytes` → `size_t`;
 всегда передаётся парой «endpoint + `vir_addr_t`»; физический путь — отдельными
 функциями ядра (`copy_vir_vir`, `copy_phys_vir`, `copy_vir_phys`, `copy_phys_phys`),
 отдельными kernel calls и отдельным правом: `SYS_VIRCOPY` больше не даёт доступа к
-физической памяти (сейчас даёт — `do_copy.c` обслуживает оба вызова одним кодом,
-`vm/pagetable.c:1266` этим пользуется). В libsys `sys_physcopy(NONE, …)`, `sys_abscopy`
+физической памяти (до А1.2 давал — `do_copy.c` обслуживал оба вызова одним кодом,
+`vm/pagetable.c:1266` этим пользовался). В libsys `sys_physcopy(NONE, …)`, `sys_abscopy`
 и `sys_memset(NONE, …)` заменяются явными `sys_copy_phys_*` и `sys_memset_phys`.
+**Сделано в А1.2 (2026-10-09/12):** `copy_phys_vir`/`copy_vir_phys`/`copy_phys_phys`/
+`memset_phys` в ядре, `SYS_COPY_PHYS_VIR`/`SYS_COPY_VIR_PHYS`/`SYS_COPY_PHYS_PHYS`/
+`SYS_MEMSET_PHYS`; `struct vir_addr`, `vir_cp_req`, `sys_physcopy`, `sys_abscopy`
+удалены; «процесс `NULL` = физический адрес» осталось только внутри `arch/*/memory.c`
+(`copy_f`, `memset_f`, `lin_lin_copy`). Номер `SYS_PHYSCOPY` (16) сохранён без
+обработчика (решение владельца — для отладки старых вызовов; комментарий в
+`kernel/system.c`).
 
 **Псевдогранты запрещены.** Приём «указатель в поле `cp_grant_id_t` при `endpt ==
 SELF`/`KERNEL`» (и обратный — номер гранта в поле адреса) считается ошибкой

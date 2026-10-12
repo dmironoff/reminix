@@ -40,7 +40,6 @@
 #define USE_UMAP_REMOTE	   1	/* sys_umap on behalf of another process */
 #define USE_VUMAP      	   1	/* vectored virtual to physical mapping */
 #define USE_VIRCOPY   	   1	/* copy using virtual addressing */ 
-#define USE_PHYSCOPY  	   1 	/* copy using physical addressing */
 #define USE_MEMSET  	   1	/* write char to a given memory area */
 #define USE_COPY_PHYS	   1	/* copy from or to physical memory */
 #define USE_MEMSET_PHYS	   1	/* write char to physical memory */

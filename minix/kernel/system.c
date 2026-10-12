@@ -259,7 +259,13 @@ void system_init(void)
   map(SYS_UMAP_REMOTE, do_umap_remote);	/* do_umap for non-caller process */
   map(SYS_VUMAP, do_vumap);		/* vectored virtual to physical map */
   map(SYS_VIRCOPY, do_vircopy); 	/* use pure virtual addressing */
-  map(SYS_PHYSCOPY, do_copy);	 	/* use physical addressing */
+  /* SYS_PHYSCOPY (KERNEL_CALL + 16) has no handler: the old physical path
+   * of SYS_VIRCOPY ("NONE" as a process meaning a physical address), removed
+   * in step A1.2b.  A call with this number comes from an old binary or old
+   * libsys; it gets ECALLDENIED ("SYSTEM: denied request 16"), or, from a
+   * boot image server that has every call, EBADREQUEST ("Unused kernel call
+   * 16").  Physical memory: SYS_COPY_PHYS_* (next) and SYS_MEMSET_PHYS.
+   */
   map(SYS_COPY_PHYS_VIR, do_copy_phys);	/* physical to virtual */
   map(SYS_COPY_VIR_PHYS, do_copy_phys);	/* virtual to physical */
   map(SYS_COPY_PHYS_PHYS, do_copy_phys);	/* physical to physical */

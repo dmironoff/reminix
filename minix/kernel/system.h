@@ -69,7 +69,7 @@ int do_exit(struct proc * caller, message *m_ptr);
 
 int do_copy(struct proc * caller, message *m_ptr);
 #define do_vircopy 	do_copy
-#if ! (USE_VIRCOPY || USE_PHYSCOPY)
+#if ! USE_VIRCOPY
 #define do_copy NULL
 #endif
 

@@ -281,8 +281,8 @@ static int safecopy(
 				 */
 )
 {
-	static struct vir_addr v_src, v_dst;
 	static vir_bytes v_offset;
+	vir_bytes src_addr, dst_addr;
 	endpoint_t new_granter, *src, *dst;
 	int r;
 	struct cp_sfinfo sfinfo;
@@ -316,20 +316,16 @@ static int safecopy(
 	 */
 	granter = new_granter;
 
-	/* Now it's a regular copy. */
-	v_src.proc_nr_e = *src;
-	v_dst.proc_nr_e = *dst;
-
-	/* Now the offset in virtual addressing is known in 'offset'.
-	 * Depending on the access, this is the source or destination
-	 * address.
+	/* Now it's a regular copy between *src and *dst. The offset in
+	 * virtual addressing is known in 'v_offset'. Depending on the access,
+	 * this is the source or destination address.
 	 */
 	if(access & CPF_READ) {
-		v_src.offset = v_offset;
-		v_dst.offset = (vir_bytes) addr;
+		src_addr = v_offset;
+		dst_addr = (vir_bytes) addr;
 	} else {
-		v_src.offset = (vir_bytes) addr;
-		v_dst.offset = v_offset;
+		src_addr = (vir_bytes) addr;
+		dst_addr = v_offset;
 	}
 
 	/* Do the regular copy. */
@@ -343,7 +339,7 @@ static int safecopy(
 		 * a good idea to go through VM even in this case, and have VM
 		 * fail (only) if the affected page belongs to a file mapping.
 		 */
-		r = virtual_copy(&v_src, &v_dst, bytes);
+		r = virtual_copy(*src, src_addr, *dst, dst_addr, bytes);
 		if ((r == EFAULT_SRC || r == EFAULT_DST) &&
 		    get_cpulocal_var(vminhibit_hit) == NULL) {
 			/*
@@ -369,7 +365,8 @@ static int safecopy(
 		}
 		return r;
 	}
-	return virtual_copy_vmcheck(caller, &v_src, &v_dst, bytes);
+	return virtual_copy_vmcheck(caller, *src, src_addr, *dst, dst_addr,
+		bytes);
 }
 
 /*===========================================================================*
@@ -400,16 +397,8 @@ int do_safecopy_from(struct proc * caller, message * m_ptr)
 int do_vsafecopy(struct proc * caller, message * m_ptr)
 {
 	static struct vscp_vec vec[SCPVEC_NR];
-	static struct vir_addr src, dst;
 	int r, i, els;
 	size_t bytes;
-
-	/* Set vector copy parameters. */
-	src.proc_nr_e = caller->p_endpoint;
-	assert(src.proc_nr_e != NONE);
-	src.offset = (vir_bytes) m_ptr->m_lsys_kern_vsafecopy.vec_addr;
-	dst.proc_nr_e = KERNEL;
-	dst.offset = (vir_bytes) vec;
 
 	/* No. of vector elements. */
 	els = m_ptr->m_lsys_kern_vsafecopy.vec_size;
@@ -418,7 +407,9 @@ int do_vsafecopy(struct proc * caller, message * m_ptr)
 	bytes = els * sizeof(struct vscp_vec);
 
 	/* Obtain vector of copies. */
-	if((r=virtual_copy_vmcheck(caller, &src, &dst, bytes)) != OK)
+	if((r=virtual_copy_vmcheck(caller, caller->p_endpoint,
+	    (vir_bytes) m_ptr->m_lsys_kern_vsafecopy.vec_addr, KERNEL,
+	    (vir_bytes) vec, bytes)) != OK)
 		return r;
 
 	/* Perform safecopies. */

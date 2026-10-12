@@ -377,7 +377,7 @@ typedef struct asynmsg { unsigned flags; endpoint_t dst; int result; message msg
 
 Размер: i386 56, x86_64 80 — **не помещается**. Член объединения: `m_lsys_krn_sys_copy`.
 
-Направление: libsys → ядро (kernel call). Вызовы (`m_type`): `SYS_VIRCOPY`, `SYS_PHYSCOPY` (один обработчик, разные права). Отправитель: `sys_vircopy()` (`minix/lib/libsys/sys_vircopy.c`, также `sys_datacopy*`), `sys_physcopy()` (`minix/lib/libsys/sys_physcopy.c`). Получатель: `do_copy()` (`minix/kernel/system/do_copy.c`). Ответ: только код возврата.
+Направление: libsys → ядро (kernel call). Вызовы (`m_type`): `SYS_VIRCOPY` (до А1.2б также `SYS_PHYSCOPY` — один обработчик, разные права; номер 16 оставлен без обработчика). Отправитель: `sys_vircopy()` (`minix/lib/libsys/sys_vircopy.c`, также `sys_datacopy*`); `sys_physcopy()` удалён в А1.2б. Получатель: `do_copy()` (`minix/kernel/system/do_copy.c`). Ответ: только код возврата.
 
 | Поле | Тип | Смещ. i386 / x86_64 | Назначение | 64 |
 |---|---|---|---|---|
@@ -391,7 +391,8 @@ typedef struct asynmsg { unsigned flags; endpoint_t dst; int result; message msg
 Замечания: физический адрес в поле `vir_bytes` — на 32-битной платформе с PAE/LPAE (физ. > 4 ГБ) не уместится; длина как `phys_bytes`, а проверка — на `vir_bytes`.
 
 С А1.2а (2026-10-09) физическую память VM копирует новыми вызовами
-(`mess_lsys_krn_sys_copy_phys`); путь «`NONE` = физический» здесь удаляется в А1.2б.
+(`mess_lsys_krn_sys_copy_phys`); с А1.2б (2026-10-12) `NONE` в `src_endpt`/`dst_endpt`
+отклоняется (`EINVAL`), как любой неверный endpoint.
 
 #### `mess_lsys_krn_sys_copy_phys` — ipc.h (А1.2а, 2026-10-09)
 
@@ -533,7 +534,7 @@ typedef struct asynmsg { unsigned flags; endpoint_t dst; int result; message msg
 
 Размер: i386 56, x86_64 56 — раскладка по §14а. Член объединения: `m_lsys_krn_sys_memset_phys`.
 
-Направление: libsys → ядро (kernel call). Вызовы (`m_type`): `SYS_MEMSET_PHYS` (своё право). Отправитель: `sys_memset_phys()` (`minix/lib/libsys/sys_memset.c`; VM `alloc.c`, `mem_file.c`). Получатель: `do_memset_phys()` (`minix/kernel/system/do_memset.c`) → `memset_phys()` → `vm_memset(…, NONE, …)`. Ответ: только код возврата. `SYS_MEMSET` с `NONE` удаляется в А1.2б.
+Направление: libsys → ядро (kernel call). Вызовы (`m_type`): `SYS_MEMSET_PHYS` (своё право). Отправитель: `sys_memset_phys()` (`minix/lib/libsys/sys_memset.c`; VM `alloc.c`, `mem_file.c`). Получатель: `do_memset_phys()` (`minix/kernel/system/do_memset.c`) → `memset_phys()` → `vm_memset(…, NONE, …)`. Ответ: только код возврата. `SYS_MEMSET` с `NONE` с А1.2б даёт `ESRCH`.
 
 | Поле | Тип | Смещ. i386 / x86_64 | Назначение | 64 |
 |---|---|---|---|---|

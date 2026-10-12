@@ -25,19 +25,6 @@ typedef long unsigned int vir_bytes;	/* virtual addresses/lengths in bytes */
 
 #include <minix/memtypes.h>	/* phys_addr_t, vir_addr_t, dma_addr_t, pfn_t */
 
-/* Structure for virtual copying by means of a vector with requests. */
-struct vir_addr {
-  endpoint_t proc_nr_e; /* NONE for phys, otherwise process endpoint */
-  vir_bytes offset;
-};
-
-#define phys_cp_req vir_cp_req 
-struct vir_cp_req {
-  struct vir_addr src;
-  struct vir_addr dst;
-  phys_bytes count;
-};
-
 /* Structures for SYS_VUMAP. */
 struct vumap_vir {
   union {

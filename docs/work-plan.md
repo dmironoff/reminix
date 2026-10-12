@@ -225,6 +225,24 @@ SMP-ядро 1 CPU 1417,5 с, 4 CPU 1549,3 с (эталон 1386,0 / 1413,4 / 15
       3. VM: `sys_abscopy`, `sys_physcopy(NONE…)`, `sys_vircopy(NONE…)`
          (`pagetable.c` i386/earm), `sys_memset(NONE…)` → новые вызовы. Старый
          путь «`NONE` = физический» больше никем не используется (удаление — А1.2б).
+- [x] **А1.2б — выполнено 2026-10-12.** Решение владельца: обработчик
+      `SYS_PHYSCOPY` удалить, номер оставить в `com.h` с пометкой «старый путь»;
+      в `kernel/system.c` на месте `map()` — комментарий, что увидит вызвавший
+      (`ECALLDENIED`, у серверов образа — `EBADREQUEST` «Unused kernel call 16»).
+      Ядро (i386, earm): `virtual_copy_f` — пары «endpoint + адрес», `NONE`
+      отклоняется; физическая адресация — только внутри `arch/*/memory.c`
+      (`copy_f`/`memset_f` с процессом `NULL`); `SYS_VIRCOPY` с `NONE` →
+      `EINVAL`, `SYS_MEMSET` с `NONE` → `ESRCH`; `do_copy` (только
+      `SYS_VIRCOPY`), `do_trace`, `do_safecopy` переведены. Удалены
+      `struct vir_addr`, `vir_cp_req`/`phys_cp_req`, `USE_PHYSCOPY`, libsys
+      `sys_physcopy.c`/`sys_abscopy`, имя права `PHYSCOPY` в `minix-service`,
+      `struct vir_addr` в abi64. Проверка (`obj/test-logs/check-A1.2b.summary`,
+      сборка с нуля): `hdimage SMP=no` 590 с, `SMP=yes` 570 с, `sdimage` 353 с,
+      `host-test` PASS (16, 6 TODO), полные прогоны 103/103 — однопроцессорное
+      ядро 1 CPU 1381,8 с, SMP-ядро 1 CPU 1414,7 с, 4 CPU 1587,0 с. Дизассемблер
+      (`compare --funcs A1.2a A1.2b`): ядро (копирование, `do_copy`, `do_trace`,
+      `safecopy`, прочее — `__LINE__`), minix-service, libsys (нет
+      `sys_physcopy`); VM не изменился.
 - На i386 `uintptr_t` — `unsigned int` (`PRIxPTR "x"`), на earm — `unsigned
   long` (`"lx"`): в А1.6 `PRIxVIR` = `PRIxPTR`.
 - `alloc.c` и `vm/arch` в А1 только переименовываются: их замена — А3 и А7
